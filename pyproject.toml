@@ -1,0 +1,13 @@
+[project]
+name = "memret"
+version = "0.1.0"
+description = "Long-term memory retrieval layer for chat agents, evaluated on LongMemEval"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+
+[tool.setuptools]
+packages = ["memret"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
