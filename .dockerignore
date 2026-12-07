@@ -1,0 +1,7 @@
+.venv
+data
+cache
+reports
+docs
+tests
+.git
