@@ -1,0 +1,75 @@
+{
+  "None": {
+    "n": 368,
+    "by_type": {
+      "single-session-user": 58,
+      "multi-session": 87,
+      "single-session-preference": 28,
+      "temporal-reasoning": 94,
+      "knowledge-update": 45,
+      "single-session-assistant": 56
+    },
+    "hybrid-rrf s_recall_all@5": 0.962,
+    "hybrid-rrf+time s_recall_all@5": 0.962
+  },
+  "last_unit": {
+    "n": 15,
+    "by_type": {
+      "single-session-user": 4,
+      "multi-session": 7,
+      "temporal-reasoning": 4
+    },
+    "hybrid-rrf s_recall_all@5": 0.8667,
+    "hybrid-rrf+time s_recall_all@5": 0.8667
+  },
+  "recency": {
+    "n": 41,
+    "by_type": {
+      "single-session-user": 2,
+      "multi-session": 7,
+      "single-session-preference": 2,
+      "temporal-reasoning": 6,
+      "knowledge-update": 24
+    },
+    "hybrid-rrf s_recall_all@5": 0.9024,
+    "hybrid-rrf+time s_recall_all@5": 0.878
+  },
+  "past_n": {
+    "n": 13,
+    "by_type": {
+      "multi-session": 9,
+      "temporal-reasoning": 2,
+      "knowledge-update": 2
+    },
+    "hybrid-rrf s_recall_all@5": 0.4615,
+    "hybrid-rrf+time s_recall_all@5": 0.3846
+  },
+  "month": {
+    "n": 11,
+    "by_type": {
+      "multi-session": 7,
+      "temporal-reasoning": 4
+    },
+    "hybrid-rrf s_recall_all@5": 0.9091,
+    "hybrid-rrf+time s_recall_all@5": 0.9091
+  },
+  "ago": {
+    "n": 15,
+    "by_type": {
+      "multi-session": 2,
+      "temporal-reasoning": 13
+    },
+    "hybrid-rrf s_recall_all@5": 0.4,
+    "hybrid-rrf+time s_recall_all@5": 0.2
+  },
+  "weekday": {
+    "n": 7,
+    "by_type": {
+      "multi-session": 2,
+      "temporal-reasoning": 4,
+      "knowledge-update": 1
+    },
+    "hybrid-rrf s_recall_all@5": 0.7143,
+    "hybrid-rrf+time s_recall_all@5": 0.4286
+  }
+}
