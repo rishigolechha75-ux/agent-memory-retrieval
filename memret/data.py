@@ -71,6 +71,7 @@ class MemoryUnit:
     # Separate texts that dense retrieval embeds one by one; the unit score
     # is the max over parts. Avoids truncating long units in a 512-token model.
     parts: tuple[str, ...]
+    part_roles: tuple[str, ...]
     turn_indices: tuple[int, ...]
     has_answer: bool = False
 
@@ -102,13 +103,16 @@ def split_units(session: Session, granularity: str) -> list[MemoryUnit]:
 
     def make(idx: list[int]) -> MemoryUnit:
         sel = [turns[i] for i in idx]
-        parts = tuple(t.content for t in sel if t.content.strip())
+        kept = [t for t in sel if t.content.strip()]
+        parts = tuple(t.content for t in kept)
+        roles = tuple(t.role for t in kept)
         return MemoryUnit(
             unit_id=f"{session.session_id}#{idx[0]}",
             session_id=session.session_id,
             timestamp=session.timestamp,
             text="\n".join(f"{t.role}: {t.content}" for t in sel),
             parts=parts or ("",),
+            part_roles=roles or ("user",),
             turn_indices=tuple(idx),
             has_answer=any(t.has_answer for t in sel),
         )
