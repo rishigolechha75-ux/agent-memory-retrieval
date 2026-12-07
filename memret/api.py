@@ -83,7 +83,9 @@ class SearchIn(BaseModel):
     query: str = Field(min_length=1)
     k: int = Field(5, ge=1, le=100)
     mode: Literal["bm25", "dense", "hybrid"] = "hybrid"
-    temporal: bool = True
+    # off by default: on LongMemEval the time boost did not improve held-out
+    # recall (reports/temporal_sweep.json); kept as an opt-in
+    temporal: bool = False
     rerank_top: int = Field(0, ge=0, le=100)
     now: datetime | None = None
 

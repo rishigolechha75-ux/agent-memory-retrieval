@@ -39,7 +39,7 @@ def test_add_and_search(client):
 
 def test_time_hint_reported(client):
     client.post("/users/u1/sessions", json=SESSIONS)
-    r = client.post("/users/u1/search", json={"query": "where was I going in March?", "now": "2023-04-10T12:00:00"})
+    r = client.post("/users/u1/search", json={"query": "where was I going in March?", "temporal": True, "now": "2023-04-10T12:00:00"})
     body = r.json()
     assert body["time_hint"]["rule"] == "month"
     assert body["sessions"][0]["session_id"] == "b"

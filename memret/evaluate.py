@@ -34,7 +34,9 @@ class RunSpec:
     cfg: SearchConfig
 
 
-def default_specs(with_rerank: bool = False, rerank_top: int = 20) -> list[RunSpec]:
+def default_specs(
+    with_rerank: bool = False, rerank_top: int = 20, window_boost: float = 0.5, recency_weight: float = 0.15
+) -> list[RunSpec]:
     specs = [
         RunSpec("bm25-session", "session", SearchConfig(mode="bm25")),
         RunSpec("bm25-round", "round", SearchConfig(mode="bm25")),
@@ -42,14 +44,15 @@ def default_specs(with_rerank: bool = False, rerank_top: int = 20) -> list[RunSp
         RunSpec("dense-round-user-only", "round", SearchConfig(mode="dense", index_roles=("user",))),
         RunSpec("hybrid-convex", "round", SearchConfig(mode="hybrid", fusion="convex", alpha=0.5)),
         RunSpec("hybrid-rrf", "round", SearchConfig(mode="hybrid", fusion="rrf")),
-        RunSpec("hybrid-rrf+time", "round", SearchConfig(mode="hybrid", fusion="rrf", temporal=True)),
+        RunSpec("hybrid-rrf+time", "round", SearchConfig(
+            mode="hybrid", fusion="rrf", temporal=True, window_boost=window_boost, recency_weight=recency_weight)),
     ]
     if with_rerank:
         specs.append(
             RunSpec(
-                f"hybrid-rrf+time+rerank{rerank_top}",
+                f"hybrid-rrf+rerank{rerank_top}",
                 "round",
-                SearchConfig(mode="hybrid", fusion="rrf", temporal=True, rerank_top=rerank_top),
+                SearchConfig(mode="hybrid", fusion="rrf", rerank_top=rerank_top),
             )
         )
     return specs
@@ -79,6 +82,13 @@ def evaluate_question(q: Question, specs: list[RunSpec], encoder, reranker=None)
     gold_sessions = set(q.answer_session_ids)
     stores: dict[str, MemoryStore] = {}
     out: dict[str, dict] = {}
+    # Encode the query once up front and time it separately, so per-config
+    # latency is index search only and configs are compared fairly.
+    encode_ms = 0.0
+    if encoder is not None:
+        t0 = time.perf_counter()
+        encoder.encode([q.question], is_query=True)
+        encode_ms = (time.perf_counter() - t0) * 1000
     for spec in specs:
         if spec.granularity not in stores:
             stores[spec.granularity] = MemoryStore(encoder, spec.granularity, reranker)
@@ -90,6 +100,8 @@ def evaluate_question(q: Question, specs: list[RunSpec], encoder, reranker=None)
         latency_ms = (time.perf_counter() - t0) * 1000
         ranked_sessions = [sid for sid, _ in res.sessions]
         m = {"latency_ms": latency_ms, "time_rule": res.hint.rule}
+        if spec.cfg.mode != "bm25":
+            m["encode_ms"] = encode_ms
         for k in KS:
             m[f"s_recall_any@{k}"] = metrics.recall_any(ranked_sessions, gold_sessions, k)
             m[f"s_recall_all@{k}"] = metrics.recall_all(ranked_sessions, gold_sessions, k)
@@ -106,6 +118,13 @@ def evaluate_question(q: Question, specs: list[RunSpec], encoder, reranker=None)
     return out
 
 
+def split_of(question_id: str) -> str:
+    """Deterministic 50/50 dev/test split by hashing the question id."""
+    import hashlib
+
+    return "dev" if int(hashlib.md5(question_id.encode()).hexdigest(), 16) % 2 == 0 else "test"
+
+
 def aggregate(per_question: list[dict], specs: list[RunSpec]) -> dict:
     """Mean metrics overall and per question type, plus latency percentiles."""
     result: dict = {}
@@ -115,6 +134,9 @@ def aggregate(per_question: list[dict], specs: list[RunSpec]) -> dict:
         lat = np.array([r["latency_ms"] for _, r in rows])
         overall["latency_p50_ms"] = float(np.percentile(lat, 50))
         overall["latency_p95_ms"] = float(np.percentile(lat, 95))
+        enc = [r["encode_ms"] for _, r in rows if "encode_ms" in r]
+        if enc:
+            overall["query_encode_p50_ms"] = float(np.percentile(enc, 50))
         by_type = defaultdict(list)
         for t, r in rows:
             by_type[t].append(r)
@@ -128,7 +150,7 @@ def aggregate(per_question: list[dict], specs: list[RunSpec]) -> dict:
 
 
 def _mean_rows(rows: list[dict]) -> dict:
-    keys = sorted({k for r in rows for k, v in r.items() if isinstance(v, float) and k != "latency_ms"})
+    keys = sorted({k for r in rows for k, v in r.items() if isinstance(v, float) and k not in ("latency_ms", "encode_ms")})
     out = {"n": len(rows)}
     for k in keys:
         vals = [r[k] for r in rows if k in r]
