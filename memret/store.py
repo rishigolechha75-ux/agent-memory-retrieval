@@ -145,6 +145,11 @@ class MemoryStore:
     def __len__(self) -> int:
         return len(self.units)
 
+    def prepare(self, roles: tuple[str, ...] = ("user", "assistant")) -> None:
+        """Build the BM25 matrix now instead of lazily on the first query."""
+        if self.units:
+            self._bm25_scores("", roles)
+
     # ---------------------------------------------------------------- scoring
     def _bm25_scores(self, query: str, roles: tuple[str, ...]) -> np.ndarray:
         if self._bm25_dirty or getattr(self, "_bm25_roles", None) != roles:
@@ -160,7 +165,10 @@ class MemoryStore:
         if self.encoder is None:
             raise RuntimeError("dense retrieval needs an encoder")
         q = self.encoder.encode([query], is_query=True)[0]
-        sims = self._part_emb @ q
+        # numpy 2.x on Apple Accelerate raises spurious FP warnings in float32
+        # matmul although the result is correct (checked against float64)
+        with np.errstate(all="ignore"):
+            sims = self._part_emb @ q
         mask = np.array([r in roles for r in self._part_role], dtype=bool)
         out = np.full(len(self.units), -1.0, dtype=np.float64)
         np.maximum.at(out, self._part_unit[mask], sims[mask].astype(np.float64))

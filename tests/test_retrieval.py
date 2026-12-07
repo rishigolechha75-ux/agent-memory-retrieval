@@ -184,3 +184,21 @@ def test_metrics():
     assert 0 < metrics.ndcg(ranked, rel, 4) < 1
     assert metrics.recall_all(ranked, set(), 1) == 1.0
     assert metrics.mrr(ranked, {"z"}) == 0.0
+
+
+# ------------------------------------------------------------------ evaluation
+def test_evaluate_question_and_aggregate(question):
+    from memret.evaluate import QueryCache, aggregate, default_specs, evaluate_question
+
+    specs = default_specs()
+    enc = QueryCache(HashingEncoder(256))
+    runs = evaluate_question(question, specs, enc)
+    assert set(runs) == {s.name for s in specs}
+    for m in runs.values():
+        assert 0 <= m["s_recall_all@5"] <= 1
+        assert m["s_recall_any@10"] == 1.0  # only 4 sessions in the haystack
+    assert "u_recall_all@10" in runs["bm25-round"]
+    assert "u_recall_all@10" not in runs["bm25-session"]
+    agg = aggregate([{"question_type": "multi-session", "runs": runs}], specs)
+    assert agg["hybrid-rrf"]["overall"]["n"] == 1
+    assert "multi-session" in agg["hybrid-rrf"]["by_type"]
